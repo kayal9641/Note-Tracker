@@ -1,0 +1,6 @@
+{
+  "name": "SMMHSS Note tracker",
+  "description": "Full-stack notebook distribution and stock management system for schools with automated backups, real-time tracking, and restoration capabilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

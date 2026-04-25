@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Stock Item Validation ---
+    function isValidStock(data) {
+      return data.keys().hasAll(['id', 'type', 'page', 'size', 'quantity']) 
+        && data.keys().size() >= 5
+        && data.id is string && data.id.size() <= 100
+        && data.type is string && data.type.size() <= 50
+        && data.page is int
+        && data.size is string && (data.size == 'K' || data.size == 'L')
+        && data.quantity is int;
+    }
+
+    // --- Backup Validation ---
+    function isValidBackup(data) {
+      return data.keys().hasAll(['timestamp', 'stock_snapshot', 'type'])
+        && data.timestamp is string
+        && data.stock_snapshot is map
+        && data.type in ['original', 'daily', 'manual'];
+    }
+
+    // --- Transaction Validation ---
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['date', 'classInputs', 'totalUsed', 'timestamp'])
+        && data.date is string
+        && data.classInputs is map
+        && data.totalUsed is map
+        && data.timestamp is string;
+    }
+
+    // --- Collection Routes ---
+
+    match /stocks/{stockId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidId(stockId) && isValidStock(incoming()) && incoming().id == stockId;
+      allow update: if isVerified() && isValidStock(incoming()) 
+        && (
+          // Action: Manual Quantity Adjust (Stock Upload or Restore)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['quantity'])) ||
+          // Action: Full Update (Maintenance)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'type', 'page', 'size', 'lowStockThreshold']))
+        );
+      allow delete: if false; // Stocks should not be deleted, only adjusted
+    }
+
+    match /backups/{backupId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidId(backupId) && isValidBackup(incoming());
+      allow update, delete: if false; // Backups are immutable records
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidId(transactionId) && isValidTransaction(incoming());
+      allow update, delete: if false; // Transactions are immutable history
+    }
+
+    // System Connection Test Document
+    match /test/connection {
+      allow read: if isVerified();
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "entities": {
+    "StockItem": {
+      "title": "Stock Item",
+      "description": "Represents a specific type of notebook in the inventory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier (usually type_page_size)" },
+        "type": { "type": "string", "description": "e.g., Unruled, Ruled" },
+        "page": { "type": "integer", "description": "Number of pages" },
+        "size": { "type": "string", "description": "K or L" },
+        "quantity": { "type": "integer", "description": "Current stock quantity" },
+        "lowStockThreshold": { "type": "integer", "description": "Quantity at which to warn" }
+      },
+      "required": ["id", "type", "page", "size", "quantity"]
+    },
+    "Backup": {
+      "title": "Backup Snapshot",
+      "description": "A snapshot of the entire stock database at a point in time.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time" },
+        "stock_snapshot": { "type": "object", "description": "Map of StockItem ID to its state" },
+        "type": { "type": "string", "enum": ["initial", "edit", "transaction"] },
+        "note": { "type": "string" }
+      },
+      "required": ["timestamp", "stock_snapshot", "type"]
+    },
+    "Transaction": {
+      "title": "Stock Transaction",
+      "description": "A record of stock change due to daily student distribution.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "classInputs": { "type": "object", "description": "Map of class to student counts" },
+        "totalUsed": { "type": "object", "description": "Map of StockItem ID to quantity used" },
+        "stockAfter": { "type": "object", "description": "Snapshot of stock after this transaction" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "classInputs", "totalUsed", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/stocks/{stockId}": {
+      "schema": "StockItem",
+      "description": "Active stock inventory items."
+    },
+    "/backups/{backupId}": {
+      "schema": "Backup",
+      "description": "Backups of the stock database."
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "History of daily usage entries."
+    }
+  }
+}
